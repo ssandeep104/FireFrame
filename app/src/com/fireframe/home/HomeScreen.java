@@ -24,10 +24,12 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -51,6 +53,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
@@ -220,10 +223,11 @@ public class HomeScreen extends FrameLayout {
         screenW = Math.max(dm.widthPixels, dm.heightPixels);
         screenH = Math.min(dm.widthPixels, dm.heightPixels);
         s = screenW / 1920f; // laid out at 1920x1080, scaled to the real screen
-        Typeface light = Typeface.create("sans-serif-light", Typeface.NORMAL);
-        Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
-        medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-        semibold = Typeface.create("sans-serif", Typeface.BOLD);
+        // Sora (app/assets/fonts), in the same four weights the system font was used in.
+        Typeface light = font("Sora-Light", Typeface.create("sans-serif-light", Typeface.NORMAL));
+        Typeface regular = font("Sora-Regular", Typeface.create("sans-serif", Typeface.NORMAL));
+        medium = font("Sora-Medium", Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        semibold = font("Sora-SemiBold", Typeface.create("sans-serif", Typeface.BOLD));
 
         root = this;
         root.setClipChildren(false);
@@ -237,8 +241,7 @@ public class HomeScreen extends FrameLayout {
         wallFade.setVisibility(GONE);
         root.addView(wallFade, new FrameLayout.LayoutParams(-1, -1));
         // Two soft dark fades, the same on every wallpaper, keep the white text readable: one behind
-        // the weather and clock, one behind YOUR APPS and the dock. The bottom one is already near
-        // half strength at YOUR APPS, which sits about a third of the way into it.
+        // the weather and clock, one behind the dock.
         View scrim = new View(ctx);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {0xA0000000, 0x70000000, 0}));
@@ -247,6 +250,9 @@ public class HomeScreen extends FrameLayout {
         low.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {0, 0x8C000000, 0xA6000000, 0xB8000000}));
         root.addView(low, new FrameLayout.LayoutParams(-1, px(520), Gravity.BOTTOM));
+        // And a feathered dark pool behind the clock, date and round buttons, so they stay legible
+        // over bright swirls. It has no edge: it fades to nothing well before the screen's middle.
+        root.addView(new CornerVignette(ctx), new FrameLayout.LayoutParams(-1, -1));
 
         base = new FrameLayout(ctx);
         base.setClipChildren(false);
@@ -321,18 +327,15 @@ public class HomeScreen extends FrameLayout {
         night.scrim.bringToFront(); // the veil sits over everything but the caption
         night.apply();
 
-        TextView appsLabel = homeText(LABEL_SIZE, medium, LABEL_TEXT);
-        appsLabel.setLetterSpacing(0.18f);
-        appsLabel.setText("YOUR APPS");
         GradientDrawable dockBackdrop = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {0x24000000, 0x40000000});
         dockBackdrop.setCornerRadius(px(28));
         View dockPanel = new View(ctx);
         dockPanel.setBackground(dockBackdrop);
-        base.addView(dockPanel, at(SIDE_X - 24, DOCK_Y - 80,
-                1920 - 2 * (SIDE_X - 24), DOCK_TILE_H + 80 + 40));
-        base.addView(appsLabel, at(SIDE_X, DOCK_Y - 56, -2, -2));
+        // No section label above the dock, so the panel hugs the cards with the same room above and below.
+        base.addView(dockPanel, at(SIDE_X - 24, DOCK_Y - DOCK_PANEL_PAD,
+                1920 - 2 * (SIDE_X - 24), DOCK_TILE_H + 2 * DOCK_PANEL_PAD));
 
         dockScroller = new DockScroller(ctx);
         dockScroller.setHorizontalScrollBarEnabled(false);
@@ -565,15 +568,16 @@ public class HomeScreen extends FrameLayout {
     static final float SECONDARY = 0.7f;
     // ICON_Y leaves the icon row a clear gap below the date, which now starts a city line lower.
     static final int SIDE_X = 80, TOP_Y = 60, ICON_Y = 256, ACTION_SIZE = 72;
-    // The corners' own sizes: 82 for time and temperature, 22 tracked caps for labels (city, YOUR APPS).
+    // The corners' own sizes: 82 for time and temperature, 22 tracked caps for the city label.
     // Secondary and label text are solid greys, not see-through white: see-through white takes on the
     // wallpaper's colour and loses contrast on busy or bright ones.
     static final int BIG_SIZE = 82, LABEL_SIZE = 22, SECONDARY_TEXT = 0xFFD0D0D0, LABEL_TEXT = 0xFFB4B4B4;
     // Six cards fill the 1760px safe width. The gap leaves room for the focused card (scaled by
-    // DOCK_GROW, plus its rim) to stay well clear of the cards beside it.
+    // DOCK_GROW, plus its glow) to stay well clear of the cards beside it. Unfocused cards rest at
+    // DOCK_REST brightness so the focused one stands out.
     static final int DOCK_W = 256, DOCK_TILE_H = DOCK_W * 9 / 16, DOCK_GAP = 44;
-    static final float DOCK_GROW = 0.08f, ICON_GROW = 0.11f, DOCK_REST = 0.9f;
-    static final int DOCK_Y = 846, DOCK_HEADROOM = 36, DOCK_ITEM_H = DOCK_TILE_H;
+    static final float DOCK_GROW = 0.07f, ICON_GROW = 0.11f, DOCK_REST = 0.8f;
+    static final int DOCK_Y = 846, DOCK_HEADROOM = 40, DOCK_ITEM_H = DOCK_TILE_H, DOCK_PANEL_PAD = 40;
     static final int CARD_RADIUS = 18;
 
     View tile(final String p, String label, int w, final boolean inDock) {
@@ -603,11 +607,11 @@ public class HomeScreen extends FrameLayout {
         }
         t.addView(col, new FrameLayout.LayoutParams(-1, -1));
         if (inDock) {
-            homeFocus(t, card, art, name, cw, ch, CARD_RADIUS, 3);
+            homeFocus(t, card, art, name, cw, ch, CARD_RADIUS, SOFT);
         } else {
-            View[] ring = ringAround(card, art, cw, ch, CARD_RADIUS);
+            SoftGlow glow = softGlow(card, art, cw, ch, picture);
             t.setPivotY(ch / 2f);
-            focusLook(t, ring[0], ring[1], null, TILE_REST, art, name);
+            focusLook(t, glow, glow, null, TILE_REST, art, name);
         }
 
         t.setOnClickListener(v -> { press(v, !inDock); launch(p, label); });
@@ -1206,10 +1210,8 @@ public class HomeScreen extends FrameLayout {
 
     // ---- Focus ----
     // Drawer and menu focus treatment.
-    static final float FOCUS_SCALE = 1.1f, DIM = 0.6f, TILE_REST = 0.9f;
+    static final float FOCUS_SCALE = 1.07f, DIM = 0.6f, TILE_REST = 0.8f;
     static final int FOCUS_MS = 180;
-    // At 1080p: a 4px white border outside a 2px dark line; the glow reaches about 6px past the border.
-    static final float OUTLINE = 4, EDGE = 2, SHADOW = 22;
 
     FrameLayout focusable() {
         FrameLayout t = new FrameLayout(ctx);
@@ -1220,23 +1222,6 @@ public class HomeScreen extends FrameLayout {
         t.setClipChildren(false);
         t.setOutlineProvider(null); // translationZ only puts it above its neighbours; no system shadow
         return t;
-    }
-
-    // Adds content to holder (sized w x h) with a shadow behind it and an outline around it.
-    // Returns {shadow, outline}.
-    View[] ringAround(FrameLayout holder, View content, int w, int h, int radius) {
-        holder.setClipChildren(false);
-        int g = px(SHADOW), o = Math.max(2, px(OUTLINE)) + Math.max(1, px(EDGE));
-        Ring glow = new Ring(ctx, true, px(radius) + g);
-        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(w + 2 * g, h + 2 * g);
-        glp.leftMargin = glp.topMargin = -g;
-        holder.addView(glow, glp);
-        holder.addView(content, new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
-        Ring line = new Ring(ctx, false, px(radius) + o);
-        FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(w + 2 * o, h + 2 * o);
-        llp.leftMargin = llp.topMargin = -o;
-        holder.addView(line, llp);
-        return new View[] {glow, line};
     }
 
     // shown: a view seen only with focus (fades 0 to 1); dimmed: images at imageRest brightness and
@@ -1265,7 +1250,8 @@ public class HomeScreen extends FrameLayout {
     }
 
     void focusLevel(float f, View glow, View line, View shown, float imageRest, View[] dimmed) {
-        glow.setAlpha(f);
+        if (glow instanceof SoftGlow) ((SoftGlow) glow).level(f);
+        else glow.setAlpha(f);
         line.setAlpha(f);
         if (shown != null) shown.setAlpha(f);
         int g = Math.round(255 * (imageRest + (1 - imageRest) * f));
@@ -1276,70 +1262,116 @@ public class HomeScreen extends FrameLayout {
         }
     }
 
-    // The rim, or the soft glow behind it. The glow is drawn once per size and shared.
-    static final Map<String, Bitmap> glowCache = new HashMap<>();
+    // A focused app card's lift: a soft dark shadow under it and an ambient glow around it, tinted a
+    // pale, cool version of the card's own accent colour. The card's corners soften by SOFTEN as it
+    // gains focus, and the glow follows that rounder shape. The two blurred masks are drawn once per
+    // size and shared; each card only brings its own tint.
+    static final int SOFT = -1, GLOW_PAD = 34, GLOW_BLUR = 15, SHADOW_BLUR = 14, SHADOW_DROP = 7, SOFTEN = 6;
+    static final int COOL_WHITE = 0xFFDDE8FF;
+    static final Map<String, Bitmap> softMasks = new HashMap<>();
 
-    class Ring extends View {
-        final boolean glow;
-        final float radius;
-        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        final Paint dark = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final RectF rect = new RectF();
+    SoftGlow softGlow(FrameLayout card, ImageView art, int w, int h, Bitmap picture) {
+        card.setClipChildren(false);
+        SoftGlow glow = new SoftGlow(ctx, w, h, art, accentGlow(picture));
+        int pad = px(GLOW_PAD);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(w + 2 * pad, h + 2 * pad);
+        glp.leftMargin = glp.topMargin = -pad;
+        card.addView(glow, glp);
+        card.addView(art, new FrameLayout.LayoutParams(w, h));
+        return glow;
+    }
 
-        Ring(Context c, boolean glow, float radius) {
+    // The card's accent: its pixels averaged, weighted by how colourful and bright each is, then made
+    // pale and mixed half and half with a cool white. A card with no real colour just glows cool white.
+    static int accentGlow(Bitmap b) {
+        if (b == null || b.isRecycled()) return COOL_WHITE;
+        Bitmap small = Bitmap.createScaledBitmap(b, 32, 18, true);
+        int[] px = new int[32 * 18];
+        small.getPixels(px, 0, 32, 0, 0, 32, 18);
+        if (small != b) small.recycle();
+        float r = 0, g = 0, bl = 0, weight = 0;
+        float[] hsv = new float[3];
+        for (int c : px) {
+            if (Color.alpha(c) < 128) continue;
+            Color.colorToHSV(c, hsv);
+            float wgt = hsv[1] * hsv[2];
+            wgt *= wgt;
+            r += Color.red(c) * wgt; g += Color.green(c) * wgt; bl += Color.blue(c) * wgt; weight += wgt;
+        }
+        if (weight < 2f) return COOL_WHITE;
+        Color.colorToHSV(Color.rgb(Math.round(r / weight), Math.round(g / weight), Math.round(bl / weight)), hsv);
+        if (hsv[1] < 0.18f) return COOL_WHITE;
+        hsv[1] = Math.min(hsv[1], 0.55f);
+        hsv[2] = 1;
+        int accent = Color.HSVToColor(hsv);
+        return Color.rgb((Color.red(accent) + Color.red(COOL_WHITE)) / 2,
+                (Color.green(accent) + Color.green(COOL_WHITE)) / 2,
+                (Color.blue(accent) + Color.blue(COOL_WHITE)) / 2);
+    }
+
+    class SoftGlow extends View {
+        final int w, h, pad;
+        final ImageView art;
+        final Paint glowPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        final Paint shadowPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        float level;
+
+        SoftGlow(Context c, int w, int h, ImageView art, int tint) {
             super(c);
-            this.glow = glow;
-            this.radius = radius;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(2, px(OUTLINE)));
-            paint.setColor(0xFFFFFFFF); // the glow bitmap is alpha only, drawn in this colour
-            dark.setStyle(Paint.Style.STROKE);
-            dark.setStrokeWidth(Math.max(1, px(EDGE)));
-            dark.setColor(0xA6000000);
+            this.w = w;
+            this.h = h;
+            this.art = art;
+            pad = px(GLOW_PAD);
+            glowPaint.setColor((tint & 0x00FFFFFF) | 0xC8000000);
+            shadowPaint.setColor(0x9E000000);
             setAlpha(0);
+            if (art != null) {
+                // The card art is already cut at CARD_RADIUS; this clip only rounds it further.
+                art.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View v, Outline o) {
+                        o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), px(CARD_RADIUS) + px(SOFTEN) * level);
+                    }
+                });
+                art.setClipToOutline(true);
+            }
         }
 
-        @Override
-        protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
-            if (w <= 0 || h <= 0) return;
-            if (glow) {
-                Bitmap b = glowBitmap(w, h, radius);
-                if (b != null) c.drawBitmap(b, 0, 0, paint);
-                return;
-            }
-            // White border on the outside, a thin dark line inside it hugging the card.
-            float e = paint.getStrokeWidth() / 2;
-            rect.set(e, e, w - e, h - e);
-            c.drawRoundRect(rect, radius - e, radius - e, paint);
-            float d = paint.getStrokeWidth() + dark.getStrokeWidth() / 2;
-            rect.set(d, d, w - d, h - d);
-            c.drawRoundRect(rect, radius - d, radius - d, dark);
+        void level(float f) {
+            level = f;
+            setAlpha(f);
+            if (art != null) art.invalidateOutline();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            Bitmap shadow = softMask(w, h, pad, true), glow = softMask(w, h, pad, false);
+            if (shadow != null) c.drawBitmap(shadow, 0, px(SHADOW_DROP), shadowPaint);
+            if (glow != null) c.drawBitmap(glow, 0, 0, glowPaint);
         }
     }
 
-    Bitmap glowBitmap(int w, int h, float radius) {
-        String key = w + "x" + h + "r" + radius;
-        Bitmap b = glowCache.get(key);
+    Bitmap softMask(int w, int h, int pad, boolean shadow) {
+        String key = w + "x" + h + (shadow ? "s" : "g");
+        Bitmap b = softMasks.get(key);
         if (b != null && !b.isRecycled()) return b;
         try {
-            b = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8);
+            b = Bitmap.createBitmap(w + 2 * pad, h + 2 * pad, Bitmap.Config.ALPHA_8);
         } catch (OutOfMemoryError e) {
             return null;
         }
-        // A blurred white line along the rim's outer edge. Its inner half sits under the border and the
-        // card; the outer half is the glow, fading out about 6px past the border.
-        int g = px(SHADOW), o = Math.max(2, px(OUTLINE)) + Math.max(1, px(EDGE));
-        float at = g - o + px(1);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.max(1, px(3)));
-        p.setColor(0xE6FFFFFF);
-        p.setMaskFilter(new BlurMaskFilter(Math.max(1, px(5)), BlurMaskFilter.Blur.NORMAL));
-        float r = Math.max(0, radius - g) + o - px(1);
-        new Canvas(b).drawRoundRect(new RectF(at, at, w - at, h - at), r, r, p);
+        p.setColor(Color.WHITE);
+        float r = px(CARD_RADIUS) + px(SOFTEN);
+        RectF box = new RectF(pad, pad, pad + w, pad + h);
+        if (shadow) {
+            box.inset(px(6), px(4));
+            p.setMaskFilter(new BlurMaskFilter(Math.max(1, px(SHADOW_BLUR)), BlurMaskFilter.Blur.NORMAL));
+        } else {
+            // Only outside the card: the card itself stays exactly its own colours.
+            p.setMaskFilter(new BlurMaskFilter(Math.max(1, px(GLOW_BLUR)), BlurMaskFilter.Blur.OUTER));
+        }
+        new Canvas(b).drawRoundRect(box, r, r, p);
         b.prepareToDraw();
-        glowCache.put(key, b);
+        softMasks.put(key, b);
         return b;
     }
 
@@ -1379,15 +1411,23 @@ public class HomeScreen extends FrameLayout {
     // The card scales about its center while the label keeps a fixed baseline.
     void homeFocus(View target, FrameLayout card, View content, TextView label,
             int w, int h, int radius, float stroke) {
-        int pad = px(24);
-        View rim = new HomeFocusRim(ctx, w, h, px(radius), px(stroke), pad);
-        FrameLayout.LayoutParams rimLp = new FrameLayout.LayoutParams(w + 2 * pad, h + 2 * pad);
-        rimLp.leftMargin = rimLp.topMargin = -pad;
-        card.setClipChildren(false);
-        card.addView(rim, rimLp);
-        card.addView(content, new FrameLayout.LayoutParams(w, h));
+        // stroke SOFT: an app card, which gets the soft glow; anything else gets the white rim.
+        final View rim;
+        if (stroke == SOFT && content instanceof ImageView) {
+            ImageView art = (ImageView) content;
+            Drawable d = art.getDrawable();
+            rim = softGlow(card, art, w, h, d instanceof BitmapDrawable ? ((BitmapDrawable) d).getBitmap() : null);
+        } else {
+            int pad = px(24);
+            rim = new HomeFocusRim(ctx, w, h, px(radius), px(Math.max(1, stroke)), pad);
+            FrameLayout.LayoutParams rimLp = new FrameLayout.LayoutParams(w + 2 * pad, h + 2 * pad);
+            rimLp.leftMargin = rimLp.topMargin = -pad;
+            card.setClipChildren(false);
+            card.addView(rim, rimLp);
+            card.addView(content, new FrameLayout.LayoutParams(w, h));
+            rim.setAlpha(0);
+        }
         float[] level = {0};
-        rim.setAlpha(0);
         homeBrightness(content, 0);
         if (label != null) label.setVisibility(INVISIBLE);
         target.setOnFocusChangeListener((view, has) -> {
@@ -1422,7 +1462,8 @@ public class HomeScreen extends FrameLayout {
                 card.setScaleY(scale);
                 if (label != null) label.setTranslationX(drift * grow * f);
                 if (edge != 0 && target.getParent() == dockRow) shareGrowth(edge, w * grow * f);
-                rim.setAlpha(f);
+                if (rim instanceof SoftGlow) ((SoftGlow) rim).level(f);
+                else rim.setAlpha(f);
                 homeBrightness(content, f);
             });
             target.setTag(animation);
@@ -2269,6 +2310,35 @@ public class HomeScreen extends FrameLayout {
             return BitmapFactory.decodeStream(in);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    Typeface font(String name, Typeface fallback) {
+        try {
+            return Typeface.createFromAsset(ctx.getAssets(), "fonts/" + name + ".ttf");
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
+    // A soft, edgeless dark pool centred on the top-right cluster (clock, date and the round buttons):
+    // an elliptical radial fade, strongest behind the buttons and gone well before the screen's middle.
+    class CornerVignette extends View {
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+
+        CornerVignette(Context c) { super(c); }
+
+        @Override protected void onDraw(Canvas c) {
+            float cx = px(1540), cy = px(200), r = px(760);
+            if (paint.getShader() == null) {
+                paint.setShader(new RadialGradient(cx, cy, r,
+                        new int[] {0x78000000, 0x5C000000, 0x30000000, 0x10000000, 0},
+                        new float[] {0, 0.3f, 0.58f, 0.8f, 1}, Shader.TileMode.CLAMP));
+            }
+            c.save();
+            c.scale(1, 0.5f, cx, cy); // twice as wide as tall, like the cluster itself
+            c.drawCircle(cx, cy, r, paint);
+            c.restore();
         }
     }
 
