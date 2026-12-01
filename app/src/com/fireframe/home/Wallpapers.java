@@ -30,7 +30,7 @@ import java.util.Set;
 
 // The wallpaper catalog, one per process, shared by the app and the overlay. In picture-button order:
 // your own photo (scripts/fireframe.sh wallpaper), then wallpapers from the Supabase Storage bucket,
-// then the bundled ones in assets/wallpapers/list.tsv.
+// and only when neither exists, the bundled fallback in assets/wallpapers/list.tsv.
 //
 // Remote wallpapers: the bucket's wallpapers/ folder is listed at most every 15 minutes (from
 // HomeScreen.onShown). New or changed images (by eTag or updated_at) are downloaded to a temp file
@@ -118,7 +118,8 @@ class Wallpapers {
         File custom = customFile(c);
         if (custom != null && custom.exists()) out.add(CUSTOM);
         for (String k : listed.keySet()) if (ready(c, k)) out.add(k);
-        for (String k : bundled.keySet()) if (!out.contains(k)) out.add(k);
+        // The bundled wallpaper is only a fallback: shown when nothing remote is on disk yet.
+        if (out.isEmpty()) for (String k : bundled.keySet()) out.add(k);
         return out;
     }
 
