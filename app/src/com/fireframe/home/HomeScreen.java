@@ -22,6 +22,8 @@ import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -588,6 +590,11 @@ public class HomeScreen extends FrameLayout {
         ImageView art = new ImageView(ctx);
         Bitmap picture = cardBitmap(p, cw, ch);
         if (picture != null) art.setImageBitmap(picture);
+        if (prefs.getBoolean("monoIcons", false)) { // Settings > App colors: black and white
+            ColorMatrix gray = new ColorMatrix();
+            gray.setSaturation(0);
+            art.setColorFilter(new ColorMatrixColorFilter(gray));
+        }
         t.setContentDescription(label);
         art.setScaleType(ImageView.ScaleType.FIT_XY);
         col.addView(card, new LinearLayout.LayoutParams(cw, ch));
@@ -1553,6 +1560,8 @@ public class HomeScreen extends FrameLayout {
         final int nightAt = items.size();
         items.add("Night schedule  ·  " + (night.schedule() ? "10 PM to 6 AM" : "Off"));
         items.add("Night strength  ·  " + Night.STRENGTHS[night.strength()]);
+        final int monoAt = items.size();
+        items.add("App colors  ·  " + (prefs.getBoolean("monoIcons", false) ? "Black and white" : "Color"));
         final String update = Updater.available(ctx);
         if (update != null) items.add("Update to FireFrame " + update);
         menu(anchor, items.toArray(new String[0]), which -> {
@@ -1567,6 +1576,11 @@ public class HomeScreen extends FrameLayout {
                 night.toggleSchedule();
             } else if (which == nightAt + 1) {
                 night.nextStrength();
+            } else if (which == monoAt) {
+                boolean mono = !prefs.getBoolean("monoIcons", false);
+                prefs.edit().putBoolean("monoIcons", mono).apply();
+                buildDock();
+                showCaption("App colors  \u00B7  " + (mono ? "Black and white" : "Color"));
             } else if (update != null && which == items.size() - 1) {
                 showCaption("Downloading FireFrame " + update + "…");
                 Updater.install(ctx, () -> showCaption("Couldn't download the update. Check the Wi-Fi and try again."));
