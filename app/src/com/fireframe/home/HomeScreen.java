@@ -22,6 +22,8 @@ import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -1436,12 +1438,18 @@ public class HomeScreen extends FrameLayout {
         }
     }
 
-    // Brightness g (0-255) for a card or icon. Settings > App colors: Dim darkens every card to 60%
-    // (the focus dimming sets this on every frame, so it's part of the same filter).
-    static final float DIM_ICONS = 0.6f;
+    // Brightness g (0-255) for a card or icon, in black and white when Settings > App colors says so.
+    // The focus dimming sets this on every frame, so the gray has to be part of the same filter.
     void shade(ImageView v, int g) {
-        if (prefs.getBoolean("dimIcons", false)) g = Math.round(g * DIM_ICONS);
-        v.setColorFilter(Color.rgb(g, g, g), PorterDuff.Mode.MULTIPLY);
+        if (prefs.getBoolean("monoIcons", false)) {
+            ColorMatrix m = new ColorMatrix();
+            m.setSaturation(0);
+            float k = g / 255f;
+            m.postConcat(new ColorMatrix(new float[] {k,0,0,0,0, 0,k,0,0,0, 0,0,k,0,0, 0,0,0,1,0}));
+            v.setColorFilter(new ColorMatrixColorFilter(m));
+        } else {
+            v.setColorFilter(Color.rgb(g, g, g), PorterDuff.Mode.MULTIPLY);
+        }
     }
 
     void homeBrightness(View content, float focus) {
@@ -1562,7 +1570,7 @@ public class HomeScreen extends FrameLayout {
         items.add("Night schedule  ·  " + (night.schedule() ? "10 PM to 6 AM" : "Off"));
         items.add("Night strength  ·  " + Night.STRENGTHS[night.strength()]);
         final int monoAt = items.size();
-        items.add("App colors  ·  " + (prefs.getBoolean("dimIcons", false) ? "Dim" : "Bright"));
+        items.add("App colors  ·  " + (prefs.getBoolean("monoIcons", false) ? "Black and white" : "Color"));
         final String update = Updater.available(ctx);
         if (update != null) items.add("Update to FireFrame " + update);
         menu(anchor, items.toArray(new String[0]), which -> {
@@ -1578,10 +1586,10 @@ public class HomeScreen extends FrameLayout {
             } else if (which == nightAt + 1) {
                 night.nextStrength();
             } else if (which == monoAt) {
-                boolean dim = !prefs.getBoolean("dimIcons", false);
-                prefs.edit().putBoolean("dimIcons", dim).remove("monoIcons").apply();
+                boolean mono = !prefs.getBoolean("monoIcons", false);
+                prefs.edit().putBoolean("monoIcons", mono).apply();
                 buildDock();
-                showCaption("App colors  \u00B7  " + (dim ? "Dim" : "Bright"));
+                showCaption("App colors  \u00B7  " + (mono ? "Black and white" : "Color"));
             } else if (update != null && which == items.size() - 1) {
                 showCaption("Downloading FireFrame " + update + "…");
                 Updater.install(ctx, () -> showCaption("Couldn't download the update. Check the Wi-Fi and try again."));
