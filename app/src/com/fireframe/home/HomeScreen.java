@@ -590,7 +590,11 @@ public class HomeScreen extends FrameLayout {
         ImageView art = new ImageView(ctx);
         Bitmap picture = cardBitmap(p, cw, ch);
         if (picture != null) art.setImageBitmap(picture);
-        shade(art, 255);
+        if (prefs.getBoolean("monoIcons", false)) { // Settings > App colors: black and white
+            ColorMatrix gray = new ColorMatrix();
+            gray.setSaturation(0);
+            art.setColorFilter(new ColorMatrixColorFilter(gray));
+        }
         t.setContentDescription(label);
         art.setScaleType(ImageView.ScaleType.FIT_XY);
         col.addView(card, new LinearLayout.LayoutParams(cw, ch));
@@ -1266,7 +1270,7 @@ public class HomeScreen extends FrameLayout {
         int g = Math.round(255 * (imageRest + (1 - imageRest) * f));
         float text = DIM + (1 - DIM) * f;
         for (View d : dimmed) {
-            if (d instanceof ImageView) shade((ImageView) d, g);
+            if (d instanceof ImageView) ((ImageView) d).setColorFilter(Color.rgb(g, g, g), PorterDuff.Mode.MULTIPLY);
             else d.setAlpha(text);
         }
     }
@@ -1438,24 +1442,11 @@ public class HomeScreen extends FrameLayout {
         }
     }
 
-    // Brightness g (0-255) for a card or icon, in black and white when Settings > App colors says so.
-    // The focus dimming sets this on every frame, so the gray has to be part of the same filter.
-    void shade(ImageView v, int g) {
-        if (prefs.getBoolean("monoIcons", false)) {
-            ColorMatrix m = new ColorMatrix();
-            m.setSaturation(0);
-            float k = g / 255f;
-            m.postConcat(new ColorMatrix(new float[] {k,0,0,0,0, 0,k,0,0,0, 0,0,k,0,0, 0,0,0,1,0}));
-            v.setColorFilter(new ColorMatrixColorFilter(m));
-        } else {
-            v.setColorFilter(Color.rgb(g, g, g), PorterDuff.Mode.MULTIPLY);
-        }
-    }
-
     void homeBrightness(View content, float focus) {
         if (content instanceof ImageView) {
             int brightness = Math.round(255 * (DOCK_REST + (1 - DOCK_REST) * focus));
-            shade((ImageView) content, brightness);
+            ((ImageView) content).setColorFilter(Color.rgb(brightness, brightness, brightness),
+                    PorterDuff.Mode.MULTIPLY);
         }
     }
 
