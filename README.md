@@ -168,7 +168,7 @@ Amazon's launcher still runs in the background, using about 35 MB instead of 140
 
 ## More wallpapers without a rebuild
 
-Put a JPEG in this repo's [`wallpapers/`](wallpapers/) folder and a line for it in [`wallpapers/list.tsv`](wallpapers/list.tsv), then push. Within six hours, or right away from **Settings > Check for new wallpapers**, FireFrame downloads it and adds it to the picture button's cycle. Removing the line removes it from the TV. Details in [`wallpapers/README.md`](wallpapers/README.md).
+Upload a JPEG, PNG or WebP (5 MB at most) to the `wallpapers/` folder of the `fireframe` bucket in Supabase Storage. Within 15 minutes of the home screen coming up, FireFrame downloads it and adds it to the picture button's cycle, after your own photo and before the built-in ones. The caption is the file name: `blue-hour.jpg` shows as "Blue Hour". Replacing a file updates it on the TV, deleting it removes it, and a file named like a built-in one (`midnight.jpg`) takes its place. Downloaded wallpapers stay on the TV, so they still work offline.
 
 ## Your own wallpaper
 
