@@ -645,6 +645,14 @@ public class HomeScreen extends FrameLayout {
         Path clip = new Path();
         clip.addRoundRect(new RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
         canvas.clipPath(clip);
+        // 0. Your own card art, if there is one: app/assets/cards/<package>.jpg (16:9, dark).
+        Bitmap own = bitmap("cards/" + pkg + ".jpg");
+        if (own != null) {
+            Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            canvas.drawBitmap(own, null, new Rect(0, 0, w, h), smooth);
+            own.recycle();
+            return out;
+        }
         try {
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             Resources res = pm.getResourcesForApplication(ai);
