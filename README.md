@@ -166,6 +166,10 @@ Two differences from Fire OS 7:
 
 Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings on FireFrame's top right and pick "Amazon home screen".
 
+## More wallpapers without a rebuild
+
+Put a JPEG in this repo's [`wallpapers/`](wallpapers/) folder and a line for it in [`wallpapers/list.tsv`](wallpapers/list.tsv), then push. Within six hours, or right away from **Settings > Check for new wallpapers**, FireFrame downloads it and adds it to the picture button's cycle. Removing the line removes it from the TV. Details in [`wallpapers/README.md`](wallpapers/README.md).
+
 ## Your own wallpaper
 
 To bundle a wallpaper in the APK, drop the image into `app/assets/wallpapers`, then run this from the project folder:

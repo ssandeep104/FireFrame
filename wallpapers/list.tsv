@@ -1,0 +1,3 @@
+# Remote wallpapers: FireFrame downloads these without a rebuild. One per line:
+# id<TAB>Name<TAB>version (optional; bump it when you replace an image)
+# The image is <id>.jpg in this folder. ids: lowercase letters, digits and dashes.

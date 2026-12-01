@@ -424,6 +424,10 @@ public class HomeScreen extends FrameLayout {
     void onShown(boolean reset) {
         Updater.check(ctx, () -> showCaption("FireFrame " + Updater.available(ctx) + " is out. Update it from Settings, top right."));
         Weather.refresh(ctx);
+        RemoteWallpapers.refresh(ctx, false, (added, failed) -> {
+            if (added > 0) showCaption(added == 1 ? "A new wallpaper is here. Press the picture button to see it."
+                    : added + " new wallpapers are here. Press the picture button to see them.");
+        });
         if (reset) while (!layers.isEmpty()) closeLayer();
         if (!wallpaperKey().equals(shownWallpaper) || seenPhotoVersion != photoVersion) showWallpaper(wallpaperKey());
         if ((appsChanged || seenDockVersion != dockVersion) && layers.isEmpty()) buildDock();
@@ -431,6 +435,11 @@ public class HomeScreen extends FrameLayout {
         View f = findFocus();
         // Both copies keep focus on the same dock app, so swapping one for the other can't be seen.
         if (reset || f == null || f.getParent() == dockRow) focusDock();
+    }
+
+    // The remote list changed: if the shown wallpaper was removed or replaced, show the right one now.
+    void wallpapersChanged() {
+        if (!wallpaperKey().equals(shownWallpaper) || seenPhotoVersion != photoVersion) showWallpaper(wallpaperKey());
     }
 
     String wallpaperKey() {
@@ -1536,6 +1545,8 @@ public class HomeScreen extends FrameLayout {
         final List<String> items = new ArrayList<>(amazon ? Arrays.asList("Fire TV settings", "Amazon home screen") : Arrays.asList("TV settings"));
         final int locationAt = items.size();
         items.add("Location  ·  " + Weather.current(prefs).label);
+        final int wallsAt = items.size();
+        items.add("Check for new wallpapers");
         final String update = Updater.available(ctx);
         if (update != null) items.add("Update to FireFrame " + update);
         menu(anchor, items.toArray(new String[0]), which -> {
@@ -1546,6 +1557,13 @@ public class HomeScreen extends FrameLayout {
                         .setPackage(HomeService.AMAZON_HOME))) start(new Intent(Settings.ACTION_SETTINGS));
             } else if (which == locationAt) {
                 openLocation();
+            } else if (which == wallsAt) {
+                showCaption("Checking for new wallpapers…");
+                RemoteWallpapers.refresh(ctx, true, (added, failed) -> showCaption(
+                        added > 0 ? (added == 1 ? "1 new wallpaper. Press the picture button to see it."
+                                : added + " new wallpapers. Press the picture button to see them.")
+                        : failed ? "Couldn't reach the wallpaper list. Check the Wi-Fi and try again."
+                        : "No new wallpapers."));
             } else if (update != null && which == items.size() - 1) {
                 showCaption("Downloading FireFrame " + update + "…");
                 Updater.install(ctx, () -> showCaption("Couldn't download the update. Check the Wi-Fi and try again."));
@@ -1973,6 +1991,7 @@ public class HomeScreen extends FrameLayout {
         File f = customWallpaper();
         if (f != null && f.exists()) c.add(CUSTOM);
         c.addAll(wallpapers.keySet());
+        c.addAll(RemoteWallpapers.keys(ctx)); // added from the repo without a rebuild
         return c;
     }
 
@@ -1982,6 +2001,8 @@ public class HomeScreen extends FrameLayout {
         prefs.edit().putString("wallpaper", next).apply();
         showWallpaper(next);
         String credit = wallpapers.get(next);
+        if (credit == null && next.startsWith(RemoteWallpapers.PREFIX))
+            credit = RemoteWallpapers.list(ctx).get(next.substring(RemoteWallpapers.PREFIX.length()));
         if (credit == null) credit = "Your photo";
         showCaption(credit + "  \u00B7  " + (c.indexOf(next) + 1) + " of " + c.size());
     }
@@ -2101,7 +2122,10 @@ public class HomeScreen extends FrameLayout {
     }
 
     InputStream open(String key) throws Exception {
-        return key.equals(CUSTOM) ? new FileInputStream(customWallpaper()) : ctx.getAssets().open("wallpapers/" + key + ".jpg");
+        if (key.equals(CUSTOM)) return new FileInputStream(customWallpaper());
+        if (key.startsWith(RemoteWallpapers.PREFIX))
+            return new FileInputStream(RemoteWallpapers.file(ctx, key.substring(RemoteWallpapers.PREFIX.length())));
+        return ctx.getAssets().open("wallpapers/" + key + ".jpg");
     }
 
     // The frosted glass: the photo shrunk to 96 pixels wide and box-blurred. Drawn stretched, it reads as blur.
