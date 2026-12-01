@@ -1,12 +1,12 @@
 #!/bin/sh
-# FireFrame: a clean home screen for Amazon Fire TV, installed over Wi-Fi with adb.
+# Lumen: a clean home screen for Amazon Fire TV, installed over Wi-Fi with adb.
 #
-#   ./scripts/fireframe.sh install   <tv-ip>             build, install, take over the Home button, open it
-#   ./scripts/fireframe.sh debloat   <tv-ip> [--dry-run] turn off Amazon ads, tracking and junk ("safe" in debloat.txt)
-#   ./scripts/fireframe.sh debloat   <tv-ip> --also alexa,primevideo   also these groups from debloat.txt (or --all)
-#   ./scripts/fireframe.sh wallpaper <tv-ip> photo.jpg   use your own photo
-#   ./scripts/fireframe.sh undo      <tv-ip> [--uninstall] turn everything back on (and remove FireFrame)
-#   ./scripts/fireframe.sh memory    <tv-ip>             free memory right now
+#   ./scripts/lumen.sh install   <tv-ip>             build, install, take over the Home button, open it
+#   ./scripts/lumen.sh debloat   <tv-ip> [--dry-run] turn off Amazon ads, tracking and junk ("safe" in debloat.txt)
+#   ./scripts/lumen.sh debloat   <tv-ip> --also alexa,primevideo   also these groups from debloat.txt (or --all)
+#   ./scripts/lumen.sh wallpaper <tv-ip> photo.jpg   use your own photo
+#   ./scripts/lumen.sh undo      <tv-ip> [--uninstall] turn everything back on (and remove Lumen)
+#   ./scripts/lumen.sh memory    <tv-ip>             free memory right now
 #
 # Nothing is ever deleted from the TV. Apps are disabled, and undo turns them back on.
 set -e
@@ -14,7 +14,7 @@ script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
 cd "$script_dir/.."
 
 CMD=$1; IP=$2
-[ -n "$CMD" ] && [ -n "$IP" ] || { sed -n '3,9p' "$script_dir/fireframe.sh" | sed 's/^# \{0,1\}//'; exit 1; }
+[ -n "$CMD" ] && [ -n "$IP" ] || { sed -n '3,9p' "$script_dir/lumen.sh" | sed 's/^# \{0,1\}//'; exit 1; }
 case "$IP" in *:*|emulator-*) ;; *) IP=$IP:5555 ;; esac
 
 PKG=com.fireframe.home
@@ -71,19 +71,19 @@ home_off() {
 case "$CMD" in
 install)
   connect
-  [ -f out/fireframe.apk ] || ./scripts/build.sh
-  "$ADB" -s "$IP" install -r out/fireframe.apk
+  [ -f out/lumen.apk ] || ./scripts/build.sh
+  "$ADB" -s "$IP" install -r out/lumen.apk
   home_on
   if [ "$(tv getprop ro.build.version.sdk)" -ge 26 ]; then
-    tv appops set $PKG REQUEST_INSTALL_PACKAGES allow # so "Update" in FireFrame's settings can install updates
+    tv appops set $PKG REQUEST_INSTALL_PACKAGES allow # so "Update" in Lumen's settings can install updates
   else
-    # Fire OS 6 never starts HomeService, so FireFrame watches for Home itself: see HomeWatcher.
+    # Fire OS 6 never starts HomeService, so Lumen watches for Home itself: see HomeWatcher.
     tv pm grant $PKG android.permission.READ_LOGS
     tv appops set $PKG SYSTEM_ALERT_WINDOW allow
     tv am force-stop $PKG # READ_LOGS takes effect on the next start
   fi
   tv am start -n $PKG/.MainActivity >/dev/null 2>&1
-  echo "FireFrame is on the TV. Press Home on the remote to check it comes back."
+  echo "Lumen is on the TV. Press Home on the remote to check it comes back."
   ;;
 
 debloat)
@@ -123,7 +123,7 @@ debloat)
   ;;
 
 wallpaper)
-  [ -f "$3" ] || { echo "usage: ./scripts/fireframe.sh wallpaper <tv-ip> photo.jpg" >&2; exit 1; }
+  [ -f "$3" ] || { echo "usage: ./scripts/lumen.sh wallpaper <tv-ip> photo.jpg" >&2; exit 1; }
   connect
   tmp=$(mktemp -d)/wallpaper.jpg
   # Fire TV draws at 1920x1080: scale big photos down so they load fast and use little memory.
@@ -137,7 +137,7 @@ wallpaper)
   tv am start -W -n $PKG/.MainActivity --es from $TVTMP --es wallpaper custom >/dev/null 2>&1
   sleep 1 # -W doesn't wait when the app is already in front
   tv rm -f $TVTMP
-  echo "Wallpaper set. The picture button on FireFrame switches between it and the built-in ones."
+  echo "Wallpaper set. The picture button on Lumen switches between it and the built-in ones."
   ;;
 
 undo)
@@ -159,10 +159,10 @@ undo)
     tv am force-stop $PKG >/dev/null 2>&1
   fi
   echo "Home button goes to Amazon's home screen again."
-  if [ "$3" = --uninstall ]; then "$ADB" -s "$IP" uninstall $PKG >/dev/null && echo "FireFrame removed."; fi
+  if [ "$3" = --uninstall ]; then "$ADB" -s "$IP" uninstall $PKG >/dev/null && echo "Lumen removed."; fi
   ;;
 
 memory) connect; memory ;;
 
-*) sed -n '3,9p' "$script_dir/fireframe.sh" | sed 's/^# \{0,1\}//'; exit 1 ;;
+*) sed -n '3,9p' "$script_dir/lumen.sh" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

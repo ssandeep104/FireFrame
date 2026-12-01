@@ -196,7 +196,7 @@ class Weather {
 
     static String read(String url) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setRequestProperty("User-Agent", "FireFrame");
+        h.setRequestProperty("User-Agent", "Lumen");
         h.setConnectTimeout(8000);
         h.setReadTimeout(10000);
         try (InputStream in = h.getResponseCode() == 200 ? h.getInputStream() : null) {
