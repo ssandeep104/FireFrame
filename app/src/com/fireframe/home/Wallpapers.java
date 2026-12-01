@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Set;
 
 // The wallpaper catalog, one per process, shared by the app and the overlay. In picture-button order:
-// your own photo (scripts/fireframe.sh wallpaper), then wallpapers from the Supabase Storage bucket,
+// your own photo (scripts/lumen.sh wallpaper), then wallpapers from the Supabase Storage bucket,
 // and only when neither exists, the bundled fallback in assets/wallpapers/list.tsv.
 //
 // Remote wallpapers: the bucket's wallpapers/ folder is listed at most every 15 minutes (from
@@ -239,7 +239,7 @@ class Wallpapers {
         h.setRequestProperty("apikey", KEY);
         h.setRequestProperty("Authorization", "Bearer " + KEY);
         h.setRequestProperty("Content-Type", "application/json");
-        h.setRequestProperty("User-Agent", "FireFrame");
+        h.setRequestProperty("User-Agent", "Lumen");
         h.setConnectTimeout(15000);
         h.setReadTimeout(30000);
         try {
@@ -272,7 +272,7 @@ class Wallpapers {
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(FILE_URL + URLEncoder.encode(r.name, "UTF-8").replace("+", "%20")).openConnection();
-            h.setRequestProperty("User-Agent", "FireFrame");
+            h.setRequestProperty("User-Agent", "Lumen");
             h.setConnectTimeout(15000);
             h.setReadTimeout(30000);
             if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());

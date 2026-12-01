@@ -1,6 +1,6 @@
 # Third-party notices
 
-FireFrame's own code is MIT licensed (see [LICENSE](LICENSE)). These bundled assets keep their own terms.
+Lumen is a fork of [FireFrame](https://github.com/dyascj/FireFrame) by CJ Dyas, MIT licensed (see [LICENSE](LICENSE), which keeps FireFrame's copyright notice). These bundled assets keep their own terms.
 
 | Asset | Source | License |
 | --- | --- | --- |
@@ -9,6 +9,8 @@ FireFrame's own code is MIT licensed (see [LICENSE](LICENSE)). These bundled ass
 | UI icons: image, grid_view, settings (`app/assets/ui`) | [Material Symbols](https://github.com/google/material-design-icons) | Apache License 2.0 |
 
 Credits:
+
+- [FireFrame](https://github.com/dyascj/FireFrame) by [CJ Dyas](https://github.com/dyascj) (MIT) is the project Lumen is forked from and inspired by.
 
 - [CleanFrame](https://github.com/nthnclrk/CleanFrame) by [@nthnclrk](https://github.com/nthnclrk) inspired the look: a photo, the time and a glass dock.
 - [TV Detox](https://github.com/Ansub/tv-detox) by [@Ansub](https://github.com/Ansub) (MIT) inspired the build script and the agent-guided debloat approach.

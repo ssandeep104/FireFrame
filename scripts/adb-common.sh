@@ -1,4 +1,4 @@
-# Shared ADB setup and APK updates for FireFrame's scripts.
+# Shared ADB setup and APK updates for Lumen's scripts.
 setup_adb() {
   adb=$(command -v adb || true)
   if [ -z "$adb" ]; then
@@ -25,7 +25,7 @@ setup_adb() {
 
 tv() { "$adb" -s "$device" "$@"; }
 
-install_fireframe() (
+install_lumen() (
   apk=$1
   shift
   package=com.fireframe.home
@@ -47,10 +47,10 @@ install_fireframe() (
   sleep 6
 
   remote_apk=$(tv shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p' | head -n 1)
-  [ -n "$remote_apk" ] || fail "Could not find the installed FireFrame APK."
+  [ -n "$remote_apk" ] || fail "Could not find the installed Lumen APK."
   remote_hash=$(tv exec-out cat "$remote_apk" | shasum -a 256 | awk '{print $1}')
   [ "$local_hash" = "$remote_hash" ] || fail "The installed APK does not match $apk."
   if ! tv shell dumpsys window windows | grep 'mCurrentFocus.*com\.fireframe\.home' >/dev/null; then
-    fail "The APK was installed and verified, but Home did not open FireFrame. Check that its Home button service is enabled."
+    fail "The APK was installed and verified, but Home did not open Lumen. Check that its Home button service is enabled."
   fi
 )
